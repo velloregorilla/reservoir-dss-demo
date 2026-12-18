@@ -10,7 +10,7 @@ const NAV = [
   ['Operate', [['home', 'Basin home'], ['readiness', 'Data readiness'], ['schedule', 'Release schedule'], ['whatif', 'What-if and trade-offs']]],
   ['Decide and share', [['approve', 'Review and approve'], ['publish', 'One-click publish']]],
   ['Measure', [['performance', 'Performance and MIS'], ['entitlements', 'Entitlements'], ['satellite', 'Satellite storage check']]],
-  ['Configure', [['admin', 'Basin and policies'], ['pick', 'Switch reservoir']]],
+  ['Configure', [['sources', 'Data sources'], ['admin', 'Basin and policies'], ['pick', 'Switch reservoir']]],
 ]
 const OPTS = { default: {}, A: {}, B: { preRelease: true }, C: { hedge: 0.04 } }
 
@@ -32,7 +32,7 @@ export default function App() {
   const value = { route, go, role, setRole, users, setUsers, status, setStatus, version, setVersion, option, setOption, overrides, setOverrides, r2Fixed, setR2Fixed, published, setPublished, copilot, setCopilot, comments, setComments, S }
 
   if (route === 'login') return <Ctx.Provider value={value}><Scr.Login /></Ctx.Provider>
-  const Screen = { pick: Scr.Picker, home: Scr.Home, readiness: Scr.Readiness, satellite: Scr.Satellite, schedule: Scr.Schedule, whatif: Scr.WhatIf, approve: Scr.Approve, publish: Scr.Publish, performance: Scr.Performance, entitlements: Scr.Entitlements, admin: Scr.Admin }[route] || Scr.Home
+  const Screen = { pick: Scr.Picker, home: Scr.Home, readiness: Scr.Readiness, satellite: Scr.Satellite, schedule: Scr.Schedule, whatif: Scr.WhatIf, approve: Scr.Approve, publish: Scr.Publish, performance: Scr.Performance, entitlements: Scr.Entitlements, admin: Scr.Admin, sources: Scr.Sources }[route] || Scr.Home
   const tone = { Draft: 'am', Submitted: 'bl', Approved: 'gr', Published: 'gr', Returned: 'rd' }[status]
   return (
     <Ctx.Provider value={value}>
@@ -47,7 +47,7 @@ export default function App() {
           <button onClick={() => go('login')}>Sign out</button>
         </header>
         <nav className="nav">
-          {NAV.map(([g, items]) => <div key={g}><div className="grp">{g}</div>{items.map(([r, n]) => <a key={r} href={'#' + r} className={route === r ? 'act' : ''}>{n}{r === 'readiness' && !r2Fixed && <span className="pill rd badge">1</span>}{r === 'approve' && status === 'Submitted' && <span className="pill bl badge">1</span>}</a>)}</div>)}
+          {NAV.map(([g, items]) => <div key={g}><div className="grp">{g}</div>{items.map(([r, n]) => <a key={r} href={'#' + r} className={route === r ? 'act' : ''}>{n}{(r === 'readiness' || r === 'sources') && !r2Fixed && <span className="pill rd badge">1</span>}{r === 'approve' && status === 'Submitted' && <span className="pill bl badge">1</span>}</a>)}</div>)}
           <div className="small mut" style={{ margin: '24px 10px 0' }}>Demo with simulated data. Times in IST. "Now" is Fri 18 Dec 2026, 06:00.</div>
         </nav>
         <main className="main" style={{ paddingRight: copilot ? 400 : 22 }}><Screen /></main>

@@ -154,7 +154,7 @@ export function Readiness() {
     <div className="card" style={{ padding: 0, overflowX: 'auto' }}><table><thead><tr><th>Input</th><th>Concern</th><th>Current</th><th>Forecast 120 h</th><th>Source</th><th>Last updated</th><th>Type</th><th>Complete</th><th>Confidence</th><th>Status</th><th>Action</th></tr></thead>
       <tbody>{rows.map(r => <tr key={r.id} className={'click ' + (sel === r.id ? 'sel' : '')} onClick={() => r.id === 'sat' ? go('satellite') : setSel(r.id)}>
         <td><b>{r.input}</b></td><td>{r.c}</td><td>{r.cur}</td><td>{r.fc}</td><td>{r.src}</td><td>{r.upd}</td><td>{r.type === 'AI' || r.type === 'Portal + AI' ? <span className="pill pk">{r.type}</span> : r.type}</td><td>{r.comp}</td><td className="small">{r.conf}</td><td><Pill tone={r.st[1]}>{r.st[0]}</Pill></td>
-        <td onClick={e => e.stopPropagation()}>{r.id === 'r2' && !r2Fixed && <div className="row" style={{ gap: 4 }}><button onClick={() => setSent(true)}>{sent ? 'Requested ✓' : 'Request'}</button><button onClick={() => setModal(true)}>Enter</button></div>}{r.id === 'sat' && <button onClick={() => go('satellite')}>View</button>}{r.id === 'irr' && <button onClick={() => go('entitlements')}>Compare</button>}</td></tr>)}</tbody></table></div>
+        <td onClick={e => e.stopPropagation()}>{r.id === 'r2' && !r2Fixed && <div className="row" style={{ gap: 4 }}><button onClick={() => setSent(true)}>{sent ? 'Requested ✓' : 'Request'}</button><button onClick={() => setModal(true)}>Enter</button><button onClick={() => go('sources')}>Feed</button></div>}{r.id === 'sat' && <button onClick={() => go('satellite')}>View</button>}{r.id === 'irr' && <button onClick={() => go('entitlements')}>Compare</button>}</td></tr>)}</tbody></table></div>
     <div className="grid" style={{ gridTemplateColumns: '2fr 1fr', marginTop: 12 }}>
       <div className="card"><h3>{rows.find(r => r.id === sel)?.input}: last 2 days and forecast</h3>
         {sel === 'r2' && !r2Fixed && <p className="small" style={{ color: 'var(--red)', margin: 0 }}>No forecast received after 17 Dec 18:00. The schedule cannot plan R2's contribution.</p>}
@@ -392,5 +392,48 @@ export function Admin() {
         <div className="card"><h3>Location policy pack · AP-Godavari v4</h3><div className="small">South-west monsoon 1 Jun to 30 Sep · north-east monsoon not applied · water year from 1 Jun · kharif and rabi crop calendar · priority: drinking, commitments, irrigation, industry · inter-state award 2014 · e-flow 20 m³/s · rule curves from 90/75/50% dependable inflow, review flag at 10% demand drift</div>
           <label className="row small" style={{ marginTop: 8 }}><input type="checkbox" checked={drought} onChange={e => setDrought(e.target.checked)} /> District declared drought-prone (earlier trigger curve, larger carry-over)</label></div>
       </div></div>
+  </div>
+}
+
+/* ---------------- Data sources (ingestion) ---------------- */
+export function Sources() {
+  const { r2Fixed, go } = useApp()
+  const [sel, setSel] = useState('r2'), [s1Fail, setS1Fail] = useState(false), [backfill, setBackfill] = useState(null), [upload, setUpload] = useState(null), [notified, setNotified] = useState({})
+  const feeds = [
+    { id: 'r1', name: 'R1 reservoir DSS', method: 'API', owner: 'EE, R1 dam', freq: 'Hourly', last: '05:40', c7: 100, c30: 99, st: ['Healthy', 'gr'], map: [['R1 "Total release"', 'node R1'], ['Unit', 'm³/s (no conversion)']], fb: ['API', 'Manual entry', 'Last known value'], log: ['No errors in 30 days'] },
+    { id: 'r2', name: 'R2 release schedule', method: 'Email parser', owner: 'EE, R2 dam', freq: 'Daily 18:00', last: '17 Dec 18:10', c7: 71, c30: 82, st: r2Fixed ? ['Failing · manual in use', 'am'] : ['Failing · no fallback yet', 'rd'], map: [['R2 outlet "Main sluice"', 'node R2'], ['Unit', 'cusecs → m³/s (÷ 35.31)'], ['Time zone', 'IST']], fb: ['Email file', 'Manual entry by operator', 'Last known value'], fbUse: r2Fixed ? 1 : 2, log: ['17 Dec 18:00 no file received', '18 Dec 05:00 retry failed', '18 Dec 05:30 owner alerted by SMS'] },
+    { id: 's1', name: 'CWC gauge, main river S1', method: 'API', owner: 'CWC division', freq: '15 min', last: s1Fail ? '04:10' : '05:55', c7: s1Fail ? 88 : 98, c30: 97, st: s1Fail ? ['Failing · fallback in use', 'rd'] : ['Healthy', 'gr'], map: [['Station "S1 gauge"', 'node Main river S1'], ['Level → flow', 'Rating curve 2025 (R² 0.96)'], ['Units', 'level in m, flow in m³/s']], fb: ['CWC API', 'State telemetry gauge', 'Satellite estimate', 'Last known value'], fbUse: s1Fail ? 1 : 0, log: s1Fail ? ['18 Dec 04:15 API timeout', '18 Dec 04:30 switched to state telemetry gauge'] : ['No errors in 7 days'] },
+    { id: 'tb', name: 'State gauge, tributary', method: 'Telemetry', owner: 'State hydromet', freq: '15 min', last: '05:50', c7: 96, c30: 95, st: ['Healthy', 'gr'], map: [['Station "Trib-2"', 'node Tributary'], ['Level → flow', 'Rating curve 2024 (R² 0.91)']], fb: ['Telemetry', 'Manual reading', 'Last known value'], log: ['16 Dec 02:00 spike removed (sensor)'] },
+    { id: 'rain', name: 'Rain gauges (42) and IMD forecast', method: 'Telemetry + API', owner: 'State hydromet, IMD', freq: '15 min', last: '05:45', c7: 93, c30: 95, st: ['3 stations late', 'am'], map: [['42 gauges', 'Catchments of R1, R2, S1'], ['Forecast grid', '0.25° IMD, 7 days']], fb: ['Gauge', 'Neighbouring gauges (interpolated)', 'IMD gridded value'], log: ['18 Dec 03:00 gauges 07, 19, 33 late'] },
+    { id: 'ind', name: 'Demand indents', method: 'Portal', owner: 'Demand centres', freq: 'Daily 16:00', last: '17 Dec 16:00', c7: 80, c30: 88, st: ['1 of 5 missing', 'am'], map: [['5 demand centres', 'nodes D1 to D5']], fb: ['Indent', 'Crop-map demand (irrigation)', 'Seasonal profile'], log: ['17 Dec 16:00 Industry indent missing, profile used'] },
+    { id: 'sar', name: 'SAR water spread', method: 'Satellite pipeline', owner: 'Geo team', freq: 'About 5 days', last: '16 Dec 18:20', c7: 100, c30: 100, st: ['Healthy', 'gr'], map: [['Reservoir R and 212 tanks', 'Area-capacity tables']], fb: ['SAR scene', 'Optical scene (outside monsoon)', 'Last scene'], log: ['Method agreement 99.4%'] },
+    { id: 'pol', name: 'Policies and commitments', method: 'Policy store', owner: 'Data steward', freq: 'On change', last: 'Award 2014', c7: 100, c30: 100, st: ['Healthy', 'gr'], map: [['Inter-state award', 'node Next state R3'], ['E-flow order', 'node River e-flow']], fb: ['Policy store'], log: ['Version AP-Godavari v4 active'] },
+  ]
+  const f = feeds.find(x => x.id === sel)
+  const counts = { gr: feeds.filter(x => x.st[1] === 'gr').length, am: feeds.filter(x => x.st[1] === 'am').length, rd: feeds.filter(x => x.st[1] === 'rd').length }
+  const runBackfill = () => { setBackfill('Backfilling 18 Dec 04:15 to 05:55…'); setTimeout(() => setBackfill('Backfilled 7 readings for 18 Dec 04:15 to 05:55. Values re-validated.'), 1200) }
+  const onFile = e => { const file = e.target.files?.[0]; if (!file) return; const r = new FileReader(); r.onload = () => { const lines = String(r.result).trim().split(/\r?\n/); setUpload({ name: file.name, rows: lines.length - 1, head: lines.slice(0, 4) }) }; r.readAsText(file) }
+  return <div>
+    <div className="row" style={{ justifyContent: 'space-between', marginBottom: 10 }}><div><h1>Data sources</h1><div className="mut">Ingestion and feed health · owned by the data steward · {feeds.length} feeds</div></div>
+      <div className="row"><Pill tone="gr">{counts.gr} healthy</Pill><Pill tone="am">{counts.am} late or partial</Pill><Pill tone="rd">{counts.rd} failing</Pill><button onClick={() => setS1Fail(!s1Fail)}>{s1Fail ? 'Restore S1 feed' : 'Simulate S1 feed failure'}</button></div></div>
+    <div className="card" style={{ padding: 0, overflowX: 'auto' }}><table><thead><tr><th>Source</th><th>Method</th><th>Owner</th><th>Frequency</th><th>Last received</th><th>Completeness 7 d / 30 d</th><th>Status</th></tr></thead>
+      <tbody>{[...feeds].sort((a, b) => ({ rd: 0, am: 1, gr: 2 }[a.st[1]] - { rd: 0, am: 1, gr: 2 }[b.st[1]])).map(x => <tr key={x.id} className={'click ' + (sel === x.id ? 'sel' : '')} onClick={() => setSel(x.id)}>
+        <td><b>{x.name}</b></td><td>{x.method}</td><td>{x.owner}</td><td>{x.freq}</td><td>{x.last}</td>
+        <td><div className="row" style={{ gap: 6 }}><div className="bar" style={{ width: 70 }}><i style={{ width: x.c7 + '%', background: x.c7 >= 95 ? '#1D9E75' : x.c7 >= 85 ? '#BA7517' : '#D63B3B' }} /></div><span className="small">{x.c7}% / {x.c30}%</span></div></td>
+        <td><Pill tone={x.st[1]}>{x.st[0]}</Pill></td></tr>)}</tbody></table></div>
+    <div className="grid" style={{ gridTemplateColumns: 'repeat(3,minmax(0,1fr))', marginTop: 12 }}>
+      <div className="card"><h3>Mapping · {f.name}</h3><table><tbody>{f.map.map(m => <tr key={m[0]}><td>{m[0]}</td><td>→ {m[1]}</td></tr>)}<tr><td>Validation</td><td className="small">Range, spike, flat line, gaps, staleness after 2 × frequency</td></tr></tbody></table></div>
+      <div className="card"><h3>Fallback order</h3><ol style={{ margin: 0, paddingLeft: 18 }}>{f.fb.map((s, i) => <li key={s} style={{ marginBottom: 4 }}>{s} {i === (f.fbUse ?? 0) && <Pill tone={i === 0 ? 'gr' : 'bl'}>{i === 0 ? 'Primary in use' : 'In use'}</Pill>}{i < (f.fbUse ?? 0) && <Pill tone="rd">unavailable</Pill>}</li>)}</ol>
+        <p className="small mut">Values from a fallback carry their source tag on data readiness, the schedule and the approval summary.</p>
+        {f.id === 'r2' && !r2Fixed && <button onClick={() => go('readiness')}>Enter R2 manually in data readiness</button>}</div>
+      <div className="card"><h3>Error log and actions</h3>{f.log.map(l => <div key={l} className="small">{l}</div>)}
+        <div className="row" style={{ marginTop: 10, gap: 6 }}>
+          <button onClick={() => setNotified({ ...notified, [f.id]: true })}>{notified[f.id] ? 'Owner notified ✓' : 'Notify owner'}</button>
+          <button onClick={runBackfill}>Backfill</button>
+          <label style={{ border: '1px solid var(--line)', borderRadius: 7, padding: '6px 12px', cursor: 'pointer', background: '#fff' }}>Upload CSV<input type="file" accept=".csv,text/csv" onChange={onFile} style={{ display: 'none' }} /></label></div>
+        {backfill && <p className="small" style={{ color: 'var(--teal)' }}>{backfill}</p>}
+        {upload && <div className="small" style={{ marginTop: 8 }}><b>{upload.name}</b>: {upload.rows} rows read · validated against template<pre style={{ background: '#f6f7fb', padding: 6, borderRadius: 6, overflowX: 'auto', margin: '4px 0 0' }}>{upload.head.join('\n')}</pre></div>}
+        <a className="small" href="data:text/csv;charset=utf-8,station_id,date_time_ist,value,unit%0AR2_MAIN_SLUICE,2026-12-18 06:00,2472,cusecs" download="ingestion-template.csv">Download CSV template</a></div>
+    </div>
   </div>
 }
