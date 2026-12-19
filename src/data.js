@@ -31,6 +31,11 @@ export function demandAt(u, hod) {
 }
 
 export const RULE = 80, FRL = 100, MDDL = 0
+// Level in metres above sea level. L is % of live storage (MDDL to FRL); the elevation-capacity curve is non-linear.
+export const BED_M = 296.0, MDDL_M = 305.0, FRL_M = 318.5, MWL_M = 320.2
+export const elev = L => MDDL_M + (FRL_M - MDDL_M) * Math.pow(Math.max(0, L) / 100, 0.8)
+export const lvl = L => elev(L).toFixed(2) + ' m'
+export const GROSS_MCM = L => 85 + 300 * L / 100
 const LIVE_MCM = 300
 
 // Run the basin forward. factors: {r1,r2,ra,rb, [userId]: multiplier}, hedge: fraction cut on low-priority users

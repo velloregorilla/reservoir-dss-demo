@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Bar } from 'react-chartjs-2'
 import { useApp } from './App.jsx'
 import { Basin, TimeChart, Clock, buckets, val, fmt, Pill } from './components.jsx'
-import { RESERVOIRS, simulate, idx, fShort, hh, fDate, dt, RULE, DEFAULT_USERS } from './data.js'
+import { RESERVOIRS, simulate, idx, fShort, hh, fDate, dt, RULE, DEFAULT_USERS, elev, lvl, FRL_M, GROSS_MCM } from './data.js'
 
 const NAMES = { res: 'Reservoir R (level)', r1: 'Upstream R1 release', r2: 'Upstream R2 release', ra: 'Main river S1 flow', rb: 'Tributary flow', sp: 'Spillway', inflow: 'Total inflow' }
 const nameOf = (k, users) => NAMES[k] || users.find(u => u.id === k)?.name || k
@@ -61,7 +61,7 @@ export function Picker() {
       {RESERVOIRS.filter(r => r.name.toLowerCase().includes(qs.toLowerCase())).map(r => <button key={r.id} className="card" style={{ textAlign: 'left', padding: 14 }} onClick={() => go('home')}>
         <div className="row" style={{ justifyContent: 'space-between' }}><h3>{r.name}</h3><Pill tone={r.tone}>{r.status}</Pill></div>
         <div className="bar" style={{ margin: '10px 0 6px' }}><i style={{ width: r.level + '%', background: '#378ADD' }} /></div>
-        <div className="small mut">Level {r.level}% · {r.mode}</div>
+        <div className="small mut">Live storage {r.level}% · {r.mode}</div>
       </button>)}
     </div>
   </div>
@@ -118,7 +118,7 @@ export function Home() {
     </div>
     <Player tl={tl} />
     <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(190px,1fr))' }}>
-        <div className="kpi"><div className="l">Level (% of live storage){tl.mode === 'D' ? ', end of day' : ''}</div><div className="v">{L.toFixed(1)}%</div><div className="small mut">{(RULE - L).toFixed(1)} points {L < RULE ? 'below' : 'above'} rule curve</div></div>
+        <div className="kpi"><div className="l">Water level{tl.mode === 'D' ? ', end of day' : ''}</div><div className="v">{lvl(L)}</div><div className="small mut">{L.toFixed(0)}% of live storage · {Math.abs(elev(RULE) - elev(L)).toFixed(2)} m {L < RULE ? 'below' : 'above'} rule curve</div></div>
         <div className="kpi"><div className="l">Inflow / release</div><div className="v" style={{ fontSize: 16 }}>{fmt(inf, tl.mode)}<br />{fmt(out, tl.mode)}</div></div>
         <div className="kpi"><div className="l">Status</div><Pill tone={st[1]}>{st[0]}</Pill></div>
         <div className="kpi"><div className="l">Alerts</div>
@@ -144,7 +144,7 @@ export function Readiness() {
     { id: 'rain', input: 'Rainfall', c: '', cur: '2 mm/h', fc: '✓', src: 'IMD + rain gauges', upd: '05:30', type: 'Telemetric', comp: '100%', conf: 'High', st: ['Ready', 'gr'] },
     { id: 'irr', input: 'Demands D1 to D5', c: 'C3', cur: '✓', fc: '✓ 4 of 5', src: 'Indent portal + crop map', upd: '17 Dec 16:00', type: 'Portal + AI', comp: '90%', conf: 'Irrigation indent 18% above crop-map need', st: ['Check', 'am'] },
     { id: 'r3', input: 'Commitments S4, S5', c: 'C4', cur: '✓', fc: '✓', src: 'Policy store', upd: 'Award 2014', type: 'Rule', comp: '100%', conf: 'High', st: ['Ready', 'gr'] },
-    { id: 'sat', input: 'Storage check (satellite)', c: '', cur: '1,412 MCM', fc: '-', src: 'SAR 16 Dec 18:20', upd: '16 Dec', type: 'AI', comp: '100%', conf: 'Gauge difference 1.8%', st: ['Agrees', 'gr'] },
+    { id: 'sat', input: 'Storage check (satellite)', c: '', cur: '312 MCM', fc: '-', src: 'SAR 16 Dec 18:20', upd: '16 Dec', type: 'AI', comp: '100%', conf: 'Gauge difference 1.8%', st: ['Agrees', 'gr'] },
   ]
   const ready = rows.filter(r => r.st[1] !== 'rd').length
   const save = () => { if (!entry.val || isNaN(+entry.val)) return setErr('Enter the release in m³/s.'); if (!entry.note) return setErr('Add a reason for the manual entry.'); setR2Fixed(true); setModal(false); setErr('') }
@@ -181,7 +181,7 @@ export function Satellite() {
           <path d="M40 120 C55 50 140 25 200 55 C250 80 245 140 190 155 C130 172 60 165 40 120z" fill="#1d3a73" /><path d="M200 55 C230 40 270 30 290 20" stroke="#1d3a73" strokeWidth="6" fill="none" />
           <path d="M40 120 C55 50 140 25 200 55 C250 80 245 140 190 155 C130 172 60 165 40 120z" fill="none" stroke="#5DCAA5" strokeWidth="2" /><text x="8" y="182" fill="#fff" fontSize="10">Sentinel-1 / NISAR · HH and HV bands · works through cloud</text></svg></div>
       <div className="card"><h3>Two independent methods</h3><table><tbody><tr><td>U-Net segmentation</td><td><b>118.4 km²</b></td></tr><tr><td>Statistical test on HH/HV (likelihood ratio, calibrated on held-out pixels)</td><td><b>117.9 km²</b></td></tr><tr><td>Pixel agreement</td><td><b>99.4%</b> <Pill tone="gr">Trusted</Pill></td></tr></tbody></table><p className="small mut">High agreement lets the model be trusted on scenes with no ground truth.</p></div>
-      <div className="card"><h3>Storage comparison</h3><table><tbody><tr><td>From area-capacity table</td><td><b>1,412 MCM</b></td></tr><tr><td>From level gauge (316.02 m)</td><td><b>1,387 MCM</b></td></tr><tr><td>Difference</td><td><b>1.8%</b> <Pill tone="gr">OK</Pill></td></tr></tbody></table><p className="small mut">Amber above 5%, red above 10%. Disagreement flags data readiness before the schedule runs.</p></div>
+      <div className="card"><h3>Storage comparison</h3><table><tbody><tr><td>From area-capacity table</td><td><b>312 MCM</b></td></tr><tr><td>From level gauge (315.59 m)</td><td><b>306 MCM</b></td></tr><tr><td>Difference</td><td><b>1.8%</b> <Pill tone="gr">OK</Pill></td></tr></tbody></table><p className="small mut">Amber above 5%, red above 10%. Disagreement flags data readiness before the schedule runs.</p></div>
     </div>
     <div className="card" style={{ marginTop: 12 }}><h3>Tank cascade without telemetry · T-12 (212 tanks)</h3><div className="row"><Pill tone="gr">195 estimated, high confidence</Pill><Pill tone="am">14 low confidence (small area)</Pill><Pill tone="rd">3 gauge readings disagree</Pill></div>
       <table style={{ marginTop: 10 }}><thead><tr><th>Tank</th><th>Gauge</th><th>Satellite estimate</th><th>Difference</th><th>Status</th></tr></thead><tbody>
@@ -199,7 +199,7 @@ export function Schedule() {
   const ovMap = Object.fromEntries(overrides.map(o => [o.hour + '|' + o.outlet, o]))
   const csv = () => {
     const head = ['Date', 'Hour', ...cols.map(c => c.name), 'Level %'].join(',')
-    const body = B.map(b => [fShort(b.t0), hh(b.t0), ...cols.map(c => Math.round(S[c.id][idx(b.t0)])), S.L[idx(b.t0)].toFixed(2)].join(',')).join('\n')
+    const body = B.map(b => [fShort(b.t0), hh(b.t0), ...cols.map(c => Math.round(S[c.id][idx(b.t0)])), elev(S.L[idx(b.t0)]).toFixed(2)].join(',')).join('\n')
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([head + '\n' + body], { type: 'text/csv' })); a.download = `reservoir-R-schedule-v${version}.csv`; a.click()
   }
   const day = d => cols.map(c => `${c.name.split(' ')[0].toLowerCase()} ${(sum(S, c.id, d * 24, d * 24 + 24) * 0.0036).toFixed(1)}`).join(' · ')
@@ -217,11 +217,11 @@ export function Schedule() {
     <div className="grid" style={{ gridTemplateColumns: '1fr 1fr 1fr', marginTop: 12 }}>
       <div className="card"><h3>Plausibility and policy checks</h3><div className="row" style={{ gap: 6 }}><Pill tone="gr">Mass balance OK</Pill><Pill tone="gr">Outlet capacity OK</Pill><Pill tone="gr">Ramp rate within 40 m³/s per hour</Pill><Pill tone={spill > 0 ? 'am' : 'gr'}>{spill > 0 ? `Spill ${spill.toFixed(1)} MCM on 20 to 21 Dec` : 'No spill'}</Pill><Pill tone="am">Turbine no-go band 20 Dec 02:00</Pill></div></div>
       <div className="card"><h3>Applied</h3><div className="small">Mode: Normal supply · Rule curve v2026.1 · Curtailment ladder v3 · Policy pack AP-Godavari v4 · Inputs as of 06:00 · Inflow case: 75% dependable</div></div>
-      <div className="card"><h3>Versus standard operating policy</h3><table><tbody><tr><td></td><th>DSS</th><th>Standard policy</th></tr><tr><td>Highest level</td><td>{dssMax.toFixed(1)}%</td><td>{sopMax.toFixed(1)}%</td></tr><tr><td>Flood cushion kept</td><td>{(100 - dssMax).toFixed(1)} points</td><td>{(100 - sopMax).toFixed(1)} points</td></tr><tr><td>Peak river release</td><td>{Math.round(peak(S))} m³/s</td><td>{Math.round(peak(sop))} m³/s</td></tr></tbody></table><div className="small mut">Standard policy stores everything and spills only near FRL, leaving no room for the next storm.</div></div>
+      <div className="card"><h3>Versus standard operating policy</h3><table><tbody><tr><td></td><th>DSS</th><th>Standard policy</th></tr><tr><td>Highest level</td><td>{lvl(dssMax)}</td><td>{lvl(sopMax)}</td></tr><tr><td>Flood cushion below FRL</td><td>{(FRL_M - elev(dssMax)).toFixed(2)} m</td><td>{(FRL_M - elev(sopMax)).toFixed(2)} m</td></tr><tr><td>Peak river release</td><td>{Math.round(peak(S))} m³/s</td><td>{Math.round(peak(sop))} m³/s</td></tr></tbody></table><div className="small mut">Standard policy stores everything and spills only near FRL, leaving no room for the next storm.</div></div>
     </div>
     <div className="card" style={{ marginTop: 12, padding: 0, overflowX: 'auto' }}>
-      <table><thead><tr><th>Date, hour (IST)</th>{cols.map(c => <th key={c.id}>{c.name} (m³/s)</th>)}<th>Level (% live)</th><th>Firm</th></tr></thead>
-        <tbody>{rows.map(b => { const key = `${fShort(b.t0)} ${hh(b.t0)}`; return <tr key={b.t0}><td>{key}</td>{cols.map(c => { const o = ovMap[key + '|' + c.name]; const v = o ? o.to : Math.round(S[c.id][idx(b.t0)]); return <td key={c.id} style={{ cursor: 'pointer', background: o ? '#FAEEDA' : undefined }} title="Click to override" onClick={() => setEdit({ hour: key, outlet: c.name, from: Math.round(S[c.id][idx(b.t0)]), to: v, reason: o?.reason || '' })}>{v}{o ? ' ✎' : ''}</td> })}<td>{S.L[idx(b.t0)].toFixed(1)}</td><td>{b.t0 < 24 ? <Pill tone="bl">Firm</Pill> : <span className="small mut">Indicative</span>}</td></tr> })}</tbody></table>
+      <table><thead><tr><th>Date, hour (IST)</th>{cols.map(c => <th key={c.id}>{c.name} (m³/s)</th>)}<th>Level (m)</th><th>Firm</th></tr></thead>
+        <tbody>{rows.map(b => { const key = `${fShort(b.t0)} ${hh(b.t0)}`; return <tr key={b.t0}><td>{key}</td>{cols.map(c => { const o = ovMap[key + '|' + c.name]; const v = o ? o.to : Math.round(S[c.id][idx(b.t0)]); return <td key={c.id} style={{ cursor: 'pointer', background: o ? '#FAEEDA' : undefined }} title="Click to override" onClick={() => setEdit({ hour: key, outlet: c.name, from: Math.round(S[c.id][idx(b.t0)]), to: v, reason: o?.reason || '' })}>{v}{o ? ' ✎' : ''}</td> })}<td>{elev(S.L[idx(b.t0)]).toFixed(2)}</td><td>{b.t0 < 24 ? <Pill tone="bl">Firm</Pill> : <span className="small mut">Indicative</span>}</td></tr> })}</tbody></table>
       <div className="row" style={{ padding: 10, justifyContent: 'space-between' }}><span className="small mut">Daily totals 18 Dec (MCM): {day(0)}</span><button onClick={() => setAll(!all)}>{all ? 'Show first 24 hours' : 'Show all 120 hours'}</button></div>
     </div>
     {edit && <div className="modal" onClick={() => setEdit(null)}><div className="box" onClick={e => e.stopPropagation()}><h2>Override {edit.outlet}, {edit.hour}</h2><p className="small mut">Model value {edit.from} m³/s. Checks rerun after saving.</p>
@@ -239,7 +239,7 @@ export function WhatIf() {
   const [fac, setFac] = useState({ r1: 20, irr: -10 }), [custom, setCustom] = useState(null), [choice, setChoice] = useState(option === 'default' ? 'B' : option), [reason, setReason] = useState(''), [err, setErr] = useState(''), [done, setDone] = useState(false)
   const B = buckets('H', 0, 120)
   const run = () => setCustom(simulate(users, Object.fromEntries(Object.entries(fac).map(([k, v]) => [k, 1 + v / 100])), {}))
-  const metric = s => ({ end: s.L[idx(119)].toFixed(0) + '%', spill: (sum(s, 'sp', 0, 120) * 0.0036).toFixed(1) + ' MCM', irr: Math.round(sum(s, 'irr', 0, 120) / sum(s, 'd_irr', 0, 120) * 100) + '%', city: Math.round(sum(s, 'city', 0, 120) / sum(s, 'd_city', 0, 120) * 100) + '%' })
+  const metric = s => ({ end: lvl(s.L[idx(119)]), spill: (sum(s, 'sp', 0, 120) * 0.0036).toFixed(1) + ' MCM', irr: Math.round(sum(s, 'irr', 0, 120) / sum(s, 'd_irr', 0, 120) * 100) + '%', city: Math.round(sum(s, 'city', 0, 120) / sum(s, 'd_city', 0, 120) * 100) + '%' })
   const m = custom ? metric(custom) : null
   const decide = () => { if (reason.trim().length < 10) return setErr('Write a short reason (at least 10 characters). It goes to the approver.'); setOption(choice); setVersion(version + 1); setStatus('Draft'); setDone(true); setErr('') }
   const T = [['End storage', '81%', '84%', '78%', '82%'], ['Spill risk (50% dependable case)', ['18%', 'am'], ['32%', 'rd'], ['4%', 'gr'], ['20%', 'am']], ['City supply met', '100%', '100%', '100%', '100%'], ['Irrigation met', '100%', '100%', '100% now; 95% in March', '96% now; 96% in March'], ['Commitment to R3', '100%', '100%', '100%', '100%'], ['Peak downstream flow', '310 m³/s', '720 m³/s', '420 m³/s', '300 m³/s'], ['Max shortfall to June (90% dependable)', '22%', '12%', '25%', ['9%', 'gr']], ['Generation (5 days)', '1.1 GWh', '1.0 GWh', '1.3 GWh', '1.0 GWh']]
@@ -283,7 +283,7 @@ export function Approve() {
     <div className="phone">
       <div className="row" style={{ justifyContent: 'space-between' }}><b>Approval</b><span className="small mut">06:35</span></div>
       <div className="small mut">Reservoir R · schedule v{version} · submitted by AE (Operator) 06:30</div>
-      <div className="card" style={{ marginTop: 10 }}><h3>Summary</h3><div className="small">Release {rel} MCM over 5 days · end level {S.L[idx(119)].toFixed(0)}% · city and commitments 100%</div></div>
+      <div className="card" style={{ marginTop: 10 }}><h3>Summary</h3><div className="small">Release {rel} MCM over 5 days · end level {lvl(S.L[idx(119)])} · city and commitments 100%</div></div>
       <div className="card" style={{ marginTop: 8 }}><h3>Needs attention</h3><div className="row" style={{ gap: 5 }}>{option !== 'default' && <Pill tone="am">Option {option} chosen</Pill>}{overrides.map((o, i) => <Pill key={i} tone="am">Override: {o.outlet} {o.hour.split(' ').slice(-1)}</Pill>)}{r2Fixed && <Pill tone="rd">R2 input manual</Pill>}<Pill tone="am">Spill risk 20 Dec</Pill></div></div>
       <div className="card" style={{ marginTop: 8, padding: 6 }}><TimeChart S={S} B={B} mode="D" k="L" levels height={130} /></div>
       <textarea rows="2" style={{ width: '100%', marginTop: 8 }} placeholder="Comment (needed to return)" value={c} onChange={e => { setC(e.target.value); setErr('') }} />
@@ -340,7 +340,7 @@ export function Performance() {
       <table><thead><tr><th>User</th><th>Type</th><th>Priority</th><th>Demand / commitment (MCM)</th><th>Planned (MCM)</th><th>Delivered (MCM)</th><th>Fulfilment</th><th>Status</th></tr></thead><tbody>
         {rowsA.map(r => <tr key={r.u.id}><td>{r.u.name}</td><td>{r.u.type}</td><td>{r.u.priority}</td><td>{r.d.toFixed(2)}</td><td>{r.plan.toFixed(2)}</td><td>{r.act.toFixed(2)}</td><td>{r.pct.toFixed(1)}%</td><td><Pill tone={r.tone}>{r.tone === 'gr' ? 'Green' : r.tone === 'am' ? 'Amber' : 'Red'}</Pill></td></tr>)}</tbody></table></div>
     <div className="card" style={{ marginTop: 12 }}><h3>Table B · reservoir summary</h3><div className="grid" style={{ gridTemplateColumns: 'repeat(4,minmax(0,1fr))' }}>
-      {[['Closing level', S.L[idx(0)].toFixed(1) + '% live'], ['Rule-curve deviation', (S.L[idx(0)] - RULE).toFixed(1) + ' points'], ['Inflow forecast error (day 1)', '6.4%'], ['Satellite vs gauge', '1.8%'], ['Spill / avoidable', '0.9 / 0.4 MCM'], ['Water-balance error', '0.7%'], ['Published at · ack rate', '06:44 · 100%'], ['Overrides · policy departures', '2 · 1']].map(x => <div key={x[0]}><div className="small mut">{x[0]}</div><b>{x[1]}</b></div>)}</div></div>
+      {[['Closing level', lvl(S.L[idx(0)]) + ' (' + S.L[idx(0)].toFixed(0) + '% live)'], ['Rule-curve deviation', (elev(S.L[idx(0)]) - elev(RULE)).toFixed(2) + ' m'], ['Inflow forecast error (day 1)', '6.4%'], ['Satellite vs gauge', '1.8%'], ['Spill / avoidable', '0.9 / 0.4 MCM'], ['Water-balance error', '0.7%'], ['Published at · ack rate', '06:44 · 100%'], ['Overrides · policy departures', '2 · 1']].map(x => <div key={x[0]}><div className="small mut">{x[0]}</div><b>{x[1]}</b></div>)}</div></div>
   </div>
 }
 

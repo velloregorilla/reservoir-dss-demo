@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { useApp } from './App.jsx'
-import { idx } from './data.js'
+import { idx, lvl } from './data.js'
 
 const sumK = (S, k, a, b) => { let s = 0; for (let t = a; t < b; t++) s += S[k][idx(t)]; return s }
 
@@ -28,7 +28,7 @@ export function Copilot() {
   useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth' }) }, [msgs])
   const ask = text => { if (!text.trim()) return; const r = answer(text, ctx); setMsgs(m => [...m, { a: false, t: text }, { a: true, t: r.t, c: r.c }]); setQ('') }
   const rel = (sumK(S, 'out', 0, 120) * 0.0036).toFixed(0)
-  const draft = kind => setMsgs(m => [...m, { a: false, t: kind === 'note' ? 'Draft approval note' : 'Draft farmer bulletin' }, { a: true, draft: true, c: ['Schedule v' + version], t: kind === 'note' ? `Approval note, Reservoir R, schedule v${version}\n\nThe schedule releases ${rel} MCM over 18 to 23 Dec and ends at ${S.L[idx(119)].toFixed(0)}% live storage. City supply and inter-state commitments are met in full. ${option !== 'default' ? `Option ${option} was chosen over the policy default; reason recorded by the operator.` : 'The policy default is followed.'} One override (city supply 08:00, main-line repair). Inputs ready except where tagged manual. Recommended for approval.` : `Branch 3 farmers: water from 19 Dec, 06:00. Canal runs full in daytime and at reduced flow at night. Next turn 22 Dec. Reply HELP or call the toll-free line for questions. (Telugu version sent; English shown for review.)` }])
+  const draft = kind => setMsgs(m => [...m, { a: false, t: kind === 'note' ? 'Draft approval note' : 'Draft farmer bulletin' }, { a: true, draft: true, c: ['Schedule v' + version], t: kind === 'note' ? `Approval note, Reservoir R, schedule v${version}\n\nThe schedule releases ${rel} MCM over 18 to 23 Dec and ends at ${lvl(S.L[idx(119)])} (${S.L[idx(119)].toFixed(0)}% of live storage). City supply and inter-state commitments are met in full. ${option !== 'default' ? `Option ${option} was chosen over the policy default; reason recorded by the operator.` : 'The policy default is followed.'} One override (city supply 08:00, main-line repair). Inputs ready except where tagged manual. Recommended for approval.` : `Branch 3 farmers: water from 19 Dec, 06:00. Canal runs full in daytime and at reduced flow at night. Next turn 22 Dec. Reply HELP or call the toll-free line for questions. (Telugu version sent; English shown for review.)` }])
   return <aside className="copilot" aria-label="Copilot">
     <div className="hd"><b>✦ Copilot</b><span className="row"><span className="pill pk">Read-only · cites sources</span><button onClick={() => setCopilot(false)} aria-label="Close">✕</button></span></div>
     <div className="body">
