@@ -236,24 +236,36 @@ export function Schedule() {
 export function WhatIf() {
   const { S, users, option, setOption, setVersion, setStatus, version, go } = useApp()
   const keys = [['r1', 'Upstream R1'], ['r2', 'Upstream R2'], ['ra', 'Main river S1'], ...users.map(u => [u.id, u.name])]
-  const [fac, setFac] = useState({ r1: 20, irr: -10 }), [custom, setCustom] = useState(null), [choice, setChoice] = useState(option === 'default' ? 'B' : option), [reason, setReason] = useState(''), [err, setErr] = useState(''), [done, setDone] = useState(false)
+  const [fac, setFac] = useState({ r1: 20, irr: -10 }), [custom, setCustom] = useState(null), [choice, setChoice] = useState(option === 'default' ? 'B' : option), [reason, setReason] = useState(''), [err, setErr] = useState(''), [done, setDone] = useState(false), [win, setWin] = useState('all'), [ran, setRan] = useState(null)
   const B = buckets('H', 0, 120)
-  const run = () => setCustom(simulate(users, Object.fromEntries(Object.entries(fac).map(([k, v]) => [k, 1 + v / 100])), {}))
-  const metric = s => ({ end: lvl(s.L[idx(119)]), spill: (sum(s, 'sp', 0, 120) * 0.0036).toFixed(1) + ' MCM', irr: Math.round(sum(s, 'irr', 0, 120) / sum(s, 'd_irr', 0, 120) * 100) + '%', city: Math.round(sum(s, 'city', 0, 120) / sum(s, 'd_city', 0, 120) * 100) + '%' })
-  const m = custom ? metric(custom) : null
+  const run = () => { setCustom(simulate(users, Object.fromEntries(Object.entries(fac).map(([k, v]) => [k, 1 + v / 100])), win === 'mid' ? { win: [18, 90] } : {})); setRan({ fac: { ...fac }, win }) }
+  const rng = (s, k) => s[k].slice(idx(0), idx(120))
+  const metric = s => [
+    ['Highest level', Math.max(...rng(s, 'L')), v => lvl(v), (a, b) => (elev(b) - elev(a)).toFixed(2) + ' m'],
+    ['End level (23 Dec)', s.L[idx(119)], v => lvl(v), (a, b) => (elev(b) - elev(a)).toFixed(2) + ' m'],
+    ['Flood cushion below FRL', FRL_M - elev(Math.max(...rng(s, 'L'))), v => v.toFixed(2) + ' m', (a, b) => (b - a).toFixed(2) + ' m'],
+    ['Spill', sum(s, 'sp', 0, 120) * 0.0036, v => v.toFixed(1) + ' MCM', (a, b) => (b - a).toFixed(1) + ' MCM'],
+    ['Peak river release', Math.max(...rng(s, 'sp').map((x, i) => x + rng(s, 'eco')[i] + rng(s, 'r3')[i])), v => Math.round(v) + ' m³/s', (a, b) => Math.round(b - a) + ' m³/s'],
+    ['Total inflow', sum(s, 'inflow', 0, 120) * 0.0036, v => v.toFixed(0) + ' MCM', (a, b) => (b - a).toFixed(0) + ' MCM'],
+    ['Demand met (all users)', users.reduce((t, u) => t + sum(s, u.id, 0, 120), 0) / users.reduce((t, u) => t + sum(s, 'd_' + u.id, 0, 120), 0) * 100, v => v.toFixed(0) + '%', (a, b) => (b - a).toFixed(0) + ' pts'],
+  ]
+  const mp = metric(S), mc = custom ? metric(custom) : null
+  const changed = ran ? Object.entries(ran.fac).filter(([, v]) => v).map(([k, v]) => `${keys.find(x => x[0] === k)?.[1] || k} ${v > 0 ? '+' : ''}${v}%`).join(', ') || 'no change' : ''
   const decide = () => { if (reason.trim().length < 10) return setErr('Write a short reason (at least 10 characters). It goes to the approver.'); setOption(choice); setVersion(version + 1); setStatus('Draft'); setDone(true); setErr('') }
-  const T = [['End storage', '81%', '84%', '78%', '82%'], ['Spill risk (50% dependable case)', ['18%', 'am'], ['32%', 'rd'], ['4%', 'gr'], ['20%', 'am']], ['City supply met', '100%', '100%', '100%', '100%'], ['Irrigation met', '100%', '100%', '100% now; 95% in March', '96% now; 96% in March'], ['Commitment to R3', '100%', '100%', '100%', '100%'], ['Peak downstream flow', '310 m³/s', '720 m³/s', '420 m³/s', '300 m³/s'], ['Max shortfall to June (90% dependable)', '22%', '12%', '25%', ['9%', 'gr']], ['Generation (5 days)', '1.1 GWh', '1.0 GWh', '1.3 GWh', '1.0 GWh']]
+  const T = [['End level', lvl(81), lvl(84), lvl(78), lvl(82)], ['Spill risk (50% dependable case)', ['18%', 'am'], ['32%', 'rd'], ['4%', 'gr'], ['20%', 'am']], ['City supply met', '100%', '100%', '100%', '100%'], ['Irrigation met', '100%', '100%', '100% now; 95% in March', '96% now; 96% in March'], ['Commitment to R3', '100%', '100%', '100%', '100%'], ['Peak downstream flow', '310 m³/s', '720 m³/s', '420 m³/s', '300 m³/s'], ['Max shortfall to June (90% dependable)', '22%', '12%', '25%', ['9%', 'gr']], ['Generation (5 days)', '1.1 GWh', '1.0 GWh', '1.3 GWh', '1.0 GWh']]
   return <div>
     <div className="row" style={{ justifyContent: 'space-between', marginBottom: 10 }}><div><h1>What-if and trade-offs</h1><div className="mut">Base: schedule v{version} · concern C6</div></div><Pill tone="rd">Conflict detected: space (flood cushion vs storage) · binding constraint: rule curve on 20 Dec</Pill></div>
     <div className="grid" style={{ gridTemplateColumns: '280px minmax(0,1fr)' }}>
       <div className="card"><h3>Adjust inputs (% change)</h3>
         {keys.map(([k, n]) => <div key={k} style={{ marginBottom: 6 }}><div className="row small" style={{ justifyContent: 'space-between' }}><span>{n}</span><b>{(fac[k] || 0) > 0 ? '+' : ''}{fac[k] || 0}%</b></div><input type="range" min="-50" max="50" step="5" value={fac[k] || 0} onChange={e => setFac({ ...fac, [k]: +e.target.value })} style={{ width: '100%' }} /></div>)}
-        <label className="lb">Apply to</label><select style={{ width: '100%' }}><option>Whole window (18 to 23 Dec)</option><option>19 to 21 Dec</option></select>
-        <div className="row" style={{ marginTop: 10 }}><button className="pri" onClick={run}>Run scenario</button><button onClick={() => { setFac({}); setCustom(null) }}>Reset</button></div>
-        {m && <div className="small" style={{ marginTop: 10 }}><b>Your scenario:</b> end storage {m.end} · spill {m.spill} · irrigation {m.irr} · city {m.city}</div>}
+        <label className="lb">Apply to</label><select style={{ width: '100%' }} value={win} onChange={e => setWin(e.target.value)}><option value="all">Whole window (18 to 23 Dec)</option><option value="mid">19 to 21 Dec only</option></select>
+        <div className="row" style={{ marginTop: 10 }}><button className="pri" onClick={run}>Run scenario</button><button onClick={() => { setFac({}); setCustom(null); setRan(null) }}>Reset</button></div>
+        {custom && <div className="small mut" style={{ marginTop: 10 }}>Last run: {changed} · {ran.win === 'mid' ? '19 to 21 Dec' : 'whole window'}</div>}
       </div>
       <div className="grid">
-        <div className="card"><h3>Projected level: plan vs your scenario</h3><TimeChart S={S} B={B} mode="H" k="L" levels height={200} extra={custom ? [{ label: 'Your scenario', S: custom, k: 'L', borderColor: '#D4537E' }] : []} /></div>
+        <div className="card"><h3>Projected level: plan vs your scenario</h3><TimeChart S={S} B={B} mode="H" k="L" levels height={220} yMin={312} extra={custom ? [{ label: 'Your scenario', S: custom, k: 'L', borderColor: '#D4537E', borderWidth: 2 }] : []} />
+          {mc ? <table style={{ marginTop: 8 }}><thead><tr><th>Result (next 5 days)</th><th>Current plan</th><th>Your scenario</th><th>Change</th></tr></thead><tbody>{mp.map((r, i) => <tr key={r[0]}><td>{r[0]}</td><td>{r[2](r[1])}</td><td><b>{r[2](mc[i][1])}</b></td><td>{(() => { const d = r[3](r[1], mc[i][1]); return /^-?0(\.0+)?( |$)/.test(d) ? <span className="mut">no change</span> : (d[0] === '-' ? d : '+' + d) })()}</td></tr>)}</tbody></table>
+            : <p className="small mut" style={{ margin: '8px 0 0' }}>Move the sliders and press Run scenario to compare with the current plan.</p>}</div>
         <div className="card" style={{ overflowX: 'auto' }}><h3>Trade-off card · 75% dependable inflow (hover a value in the product to see 90% and 50% cases)</h3>
           <table><thead><tr><th>Measure (5 days)</th><th>Policy default</th><th>A: hold for rabi</th><th>B: pre-release 15 MCM</th><th>C: hedged</th></tr></thead>
             <tbody>{T.map(r => <tr key={r[0]}><td>{r[0]}</td>{r.slice(1).map((c, i) => <td key={i}>{Array.isArray(c) ? <Pill tone={c[1]}>{c[0]}</Pill> : c}</td>)}</tr>)}</tbody></table>

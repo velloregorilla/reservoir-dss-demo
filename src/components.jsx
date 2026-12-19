@@ -82,7 +82,7 @@ export function Basin({ S, b, mode, users, onSelect, sel, width = 640 }) {
 
 const cursorPlugin = { id: 'cursor', afterDraw(c, a, o) { const x = c.scales.x, y = c.scales.y, ctx = c.ctx; ctx.save(); const p0 = x.getPixelForValue(0); if (p0 >= x.left && p0 <= x.right) { ctx.strokeStyle = '#888'; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(p0, y.top); ctx.lineTo(p0, y.bottom); ctx.stroke(); ctx.fillStyle = '#888'; ctx.font = '11px Inter'; ctx.fillText('Now', p0 + 4, y.top + 10) } if (o.at != null) { const pc = x.getPixelForValue(o.at); ctx.setLineDash([]); ctx.strokeStyle = '#D85A30'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(pc, y.top); ctx.lineTo(pc, y.bottom); ctx.stroke() } ctx.restore() } }
 
-export function TimeChart({ S, B, mode, k, demandKey, levels, at, onPick, height = 240, extra = [] }) {
+export function TimeChart({ S, B, mode, k, demandKey, levels, at, onPick, height = 240, extra = [], yMin = 302 }) {
   const data = useMemo(() => {
     const isL = k === 'L'
     const conv = v => (isL ? elev(v) : mode === 'H' ? v : v * 0.0864)
@@ -96,7 +96,7 @@ export function TimeChart({ S, B, mode, k, demandKey, levels, at, onPick, height
       ...extra.map(e => ({ ...e, data: B.map(b => ({ x: b.t0, y: conv(val(e.S || S, e.k, b, mode)) })), pointRadius: 0, borderWidth: 1.4 })),
     ]
     if (demandKey) ds.push({ label: 'Demand', data: B.map(b => ({ x: b.t0, y: conv(val(S, demandKey, b, mode)) })), borderColor: '#777', borderDash: [2, 3], borderWidth: 1, pointRadius: 0 })
-    if (levels) [['MWL', MWL_M, '#A32D2D', [2, 2]], ['FRL', FRL_M, '#E24B4A', []], ['Rule curve', elev(RULE), '#BA7517', [4, 3]], ['MDDL', MDDL_M, '#888', []]].forEach(([n, v, c, d]) => ds.push({ label: n, data: [{ x: B[0].t0, y: v }, { x: B[B.length - 1].t0, y: v }], borderColor: c, borderDash: d, borderWidth: 1, pointRadius: 0 }))
+    if (levels) [['MWL', MWL_M, '#A32D2D', [2, 2]], ['FRL', FRL_M, '#E24B4A', []], ['Rule curve', elev(RULE), '#BA7517', [4, 3]], ['MDDL', MDDL_M, '#888', []]].filter(x => x[1] >= yMin).forEach(([n, v, c, d]) => ds.push({ label: n, data: [{ x: B[0].t0, y: v }, { x: B[B.length - 1].t0, y: v }], borderColor: c, borderDash: d, borderWidth: 1, pointRadius: 0 }))
     return { datasets: ds }
   }, [S, B, mode, k, demandKey, levels, extra])
   const short = B.length && B[B.length - 1].t0 - B[0].t0 <= 24
@@ -104,7 +104,7 @@ export function TimeChart({ S, B, mode, k, demandKey, levels, at, onPick, height
     animation: false, parsing: false, maintainAspectRatio: false, interaction: { mode: 'nearest', axis: 'x', intersect: false },
     onClick: (e, els, c) => { if (!onPick) return; const v = c.scales.x.getValueForPixel(e.x); let bi = 0, bd = 1e9; B.forEach((b, i) => { const d = Math.abs(b.t0 - v); if (d < bd) { bd = d; bi = i } }); onPick(bi) },
     plugins: { cursor: { at }, legend: { labels: { boxWidth: 12, font: { size: 11 }, filter: i => !/^(High|Low)$/.test(i.text) } }, tooltip: { callbacks: { title: it => { const t = it[0].parsed.x; return mode === 'H' ? `${fShort(t)}, ${hh(t)} IST` : fDate(t) } } } },
-    scales: { x: { type: 'linear', min: B[0]?.t0, max: B[B.length - 1]?.t0, ticks: { maxTicksLimit: 8, font: { size: 11 }, callback: v => (mode === 'H' && short ? hh(v) : mode === 'H' ? [fShort(v), hh(v)] : fShort(v)) } }, y: { ...(k === 'L' ? { min: 302, max: 321 } : {}), title: { display: true, text: k === 'L' ? 'Water level (m)' : mode === 'H' ? 'm³/s' : 'MCM/day', font: { size: 11 } }, ticks: { font: { size: 11 } } } }
+    scales: { x: { type: 'linear', min: B[0]?.t0, max: B[B.length - 1]?.t0, ticks: { maxTicksLimit: 8, font: { size: 11 }, callback: v => (mode === 'H' && short ? hh(v) : mode === 'H' ? [fShort(v), hh(v)] : fShort(v)) } }, y: { ...(k === 'L' ? { min: yMin, max: 321 } : {}), title: { display: true, text: k === 'L' ? 'Water level (m)' : mode === 'H' ? 'm³/s' : 'MCM/day', font: { size: 11 } }, ticks: { font: { size: 11 } } } }
   }} /></div>
 }
 

@@ -49,14 +49,15 @@ export function simulate(users = DEFAULT_USERS, factors = {}, opts = {}) {
     const hod = hodOf(t), R = rainAt(t)
     const fut = t >= 0
     const m = fut ? infMul : 1
-    const r1 = (70 + 1.5 * rainAt(t - 12)) * (fut ? f('r1') : 1) * m
-    const r2 = (45 + rainAt(t - 10)) * (fut ? f('r2') : 1) * m
-    const ra = (42 + 7 * rainAt(t - 6)) * (fut ? f('ra') : 1) * m
-    const rb = (55 + 3.5 * rainAt(t - 8)) * (fut ? f('rb') : 1) * m
+    const w = fut && t >= (opts.win?.[0] ?? 0) && t < (opts.win?.[1] ?? T1 + 1)
+    const r1 = (70 + 1.5 * rainAt(t - 12)) * (w ? f('r1') : 1) * m
+    const r2 = (45 + rainAt(t - 10)) * (w ? f('r2') : 1) * m
+    const ra = (42 + 7 * rainAt(t - 6)) * (w ? f('ra') : 1) * m
+    const rb = (55 + 3.5 * rainAt(t - 8)) * (w ? f('rb') : 1) * m
     const inflow = r1 + r2 + ra + rb + 1.6 * R * m
     let out = 0
     users.forEach(u => {
-      const d = demandAt(u, hod) * (fut ? f(u.id) : 1)
+      const d = demandAt(u, hod) * (w ? f(u.id) : 1)
       let s = d
       if (!fut && u.id === 'irr' && t > -480 && t < -336) s = d * 0.8
       if (fut && opts.hedge && u.priority >= 3) s = d * (1 - opts.hedge)
