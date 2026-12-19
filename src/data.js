@@ -51,7 +51,7 @@ export function simulate(users = DEFAULT_USERS, factors = {}, opts = {}) {
     const m = fut ? infMul : 1
     const w = fut && t >= (opts.win?.[0] ?? 0) && t < (opts.win?.[1] ?? T1 + 1)
     const r1 = (70 + 1.5 * rainAt(t - 12)) * (w ? f('r1') : 1) * m
-    const r2 = (45 + rainAt(t - 10)) * (w ? f('r2') : 1) * m
+    const r2 = (fut && opts.r2 != null ? opts.r2 : (45 + rainAt(t - 10))) * (w ? f('r2') : 1) * m
     const ra = (42 + 7 * rainAt(t - 6)) * (w ? f('ra') : 1) * m
     const rb = (55 + 3.5 * rainAt(t - 8)) * (w ? f('rb') : 1) * m
     const inflow = r1 + r2 + ra + rb + 1.6 * R * m

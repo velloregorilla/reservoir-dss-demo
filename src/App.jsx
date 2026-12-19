@@ -12,7 +12,7 @@ const NAV = [
   ['Measure', [['performance', 'Performance and MIS'], ['entitlements', 'Entitlements'], ['satellite', 'Satellite storage check']]],
   ['Configure', [['sources', 'Data sources'], ['admin', 'Basin and policies'], ['pick', 'Switch reservoir']]],
 ]
-const OPTS = { default: {}, A: {}, B: { preRelease: true }, C: { hedge: 0.04 } }
+export const OPTS = { default: {}, A: {}, B: { preRelease: true }, C: { hedge: 0.04 } }
 
 export default function App() {
   const [route, setRoute] = useState(() => location.hash.slice(1) || 'login')
@@ -28,8 +28,9 @@ export default function App() {
   const [published, setPublished] = useState(null)
   const [copilot, setCopilot] = useState(false)
   const [comments, setComments] = useState([])
-  const S = useMemo(() => simulate(users, {}, OPTS[option]), [users, option])
-  const value = { route, go, role, setRole, users, setUsers, status, setStatus, version, setVersion, option, setOption, overrides, setOverrides, r2Fixed, setR2Fixed, published, setPublished, copilot, setCopilot, comments, setComments, S }
+  const S = useMemo(() => simulate(users, {}, { ...OPTS[option], r2: r2Fixed || null }), [users, option, r2Fixed])
+  const simOpts = { ...OPTS[option], r2: r2Fixed || null }
+  const value = { simOpts, route, go, role, setRole, users, setUsers, status, setStatus, version, setVersion, option, setOption, overrides, setOverrides, r2Fixed, setR2Fixed, published, setPublished, copilot, setCopilot, comments, setComments, S }
 
   if (route === 'login') return <Ctx.Provider value={value}><Scr.Login /></Ctx.Provider>
   const Screen = { pick: Scr.Picker, home: Scr.Home, readiness: Scr.Readiness, satellite: Scr.Satellite, schedule: Scr.Schedule, whatif: Scr.WhatIf, approve: Scr.Approve, publish: Scr.Publish, performance: Scr.Performance, entitlements: Scr.Entitlements, admin: Scr.Admin, sources: Scr.Sources }[route] || Scr.Home

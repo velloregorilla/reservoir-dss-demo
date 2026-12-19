@@ -30,7 +30,7 @@ export function Login() {
           <rect x="90" y="40" width="130" height="160" rx="6" fill="none" stroke="#fff" strokeWidth="2" />
           <rect x="90" y="83" width="130" height="117" fill="#85B7EB" opacity=".75" className={lvl ? 'fillanim' : ''} style={{ display: lvl ? 'block' : 'block' }} />
           <line x1="90" x2="220" y1="56" y2="56" stroke="#F09595" /><text x="96" y="52" fill="#fff" fontSize="10">FRL</text>
-          <text x="155" y="150" fill="#fff" textAnchor="middle" fontSize="22" fontFamily="Space Grotesk">{lvl ? '74.2%' : ''}</text>
+          <text x="155" y="150" fill="#fff" textAnchor="middle" fontSize="22" fontFamily="Space Grotesk">{lvl ? '315.59 m' : ''}</text>
         </svg>
         <div className="small" style={{ opacity: .8 }}>Demo build for the Vassar Labs PM case study · simulated data</div>
       </div>
@@ -53,15 +53,16 @@ export function Login() {
 /* ---------------- Picker ---------------- */
 export function Picker() {
   const { go } = useApp()
-  const [qs, setQ] = useState('')
+  const [qs, setQ] = useState(''), [msg, setMsg] = useState('')
   return <div>
     <h1>Select reservoir</h1><p className="mut">Basin managers and approvers see every reservoir's schedule status at a glance.</p>
     <input type="text" placeholder="Search reservoir or basin" value={qs} onChange={e => setQ(e.target.value)} style={{ width: 320, margin: '6px 0 14px' }} />
     <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(240px,1fr))' }}>
-      {RESERVOIRS.filter(r => r.name.toLowerCase().includes(qs.toLowerCase())).map(r => <button key={r.id} className="card" style={{ textAlign: 'left', padding: 14 }} onClick={() => go('home')}>
+      {RESERVOIRS.filter(r => r.name.toLowerCase().includes(qs.toLowerCase())).map(r => <button key={r.id} className="card" style={{ textAlign: 'left', padding: 14 }} onClick={() => r.id === 'R' ? go('home') : setMsg(r.id)}>
         <div className="row" style={{ justifyContent: 'space-between' }}><h3>{r.name}</h3><Pill tone={r.tone}>{r.status}</Pill></div>
         <div className="bar" style={{ margin: '10px 0 6px' }}><i style={{ width: r.level + '%', background: '#378ADD' }} /></div>
         <div className="small mut">Live storage {r.level}% · {r.mode}</div>
+        {msg === r.id && <div className="small" style={{ marginTop: 6, color: 'var(--amb)' }}>This demo has simulated data for Reservoir R only.</div>}
       </button>)}
     </div>
   </div>
@@ -132,22 +133,23 @@ export function Home() {
 
 /* ---------------- Readiness ---------------- */
 export function Readiness() {
-  const { S, go, r2Fixed, setR2Fixed } = useApp()
+  const { S, go, r2Fixed, setR2Fixed, version } = useApp()
+  const now = k => Math.round(S[k][idx(0)]) + ' m³/s'
   const [sel, setSel] = useState('r2'), [modal, setModal] = useState(false), [sent, setSent] = useState(false), [ov, setOv] = useState(false), [reason, setReason] = useState(''), [err, setErr] = useState('')
-  const [entry, setEntry] = useState({ val: '70', note: 'Phone confirmation from R2 Executive Engineer' })
+  const [entry, setEntry] = useState({ val: String(Math.round(S.r2[idx(-1)])), note: 'Phone confirmation from R2 Executive Engineer' })
   const B = buckets('H', -48, 168)
   const rows = [
-    { id: 'r1', input: 'Upstream R1 release', c: 'C1', cur: '120 m³/s', fc: '✓', src: 'R1 DSS API', upd: '05:40', type: 'Telemetric', comp: '100%', conf: 'High', st: ['Ready', 'gr'] },
-    { id: 'r2', input: 'Upstream R2 release', c: 'C1', cur: '70 m³/s', fc: r2Fixed ? '✓ manual' : '✗ last 17 Dec', src: r2Fixed ? 'Manual entry' : 'Email file', upd: r2Fixed ? '06:12' : '17 Dec 18:10', type: 'Manual', comp: r2Fixed ? '100%' : '60%', conf: 'Medium', st: r2Fixed ? ['Ready (manual)', 'am'] : ['Stale', 'rd'] },
-    { id: 'ra', input: 'Main river S1', c: 'C2', cur: '260 m³/s', fc: '✓ 90/75/50%', src: 'CWC gauge + ML forecast', upd: '05:55', type: 'Telemetric', comp: '98%', conf: 'Rating curve R² 0.96 · NSE 0.81', st: ['Ready', 'gr'] },
-    { id: 'rb', input: 'Tributary', c: 'C2', cur: '110 m³/s', fc: '✓ 90/75/50%', src: 'State gauge + ML forecast', upd: '05:50', type: 'Telemetric', comp: '96%', conf: 'NSE 0.74', st: ['Ready', 'gr'] },
-    { id: 'rain', input: 'Rainfall', c: '', cur: '2 mm/h', fc: '✓', src: 'IMD + rain gauges', upd: '05:30', type: 'Telemetric', comp: '100%', conf: 'High', st: ['Ready', 'gr'] },
+    { id: 'r1', input: 'Upstream R1 release', c: 'C1', cur: now('r1'), fc: '✓', src: 'R1 DSS API', upd: '05:40', type: 'Telemetric', comp: '100%', conf: 'High', st: ['Ready', 'gr'] },
+    { id: 'r2', input: 'Upstream R2 release', c: 'C1', cur: r2Fixed ? r2Fixed + ' m³/s' : Math.round(S.r2[idx(-12)]) + ' m³/s', fc: r2Fixed ? '✓ manual' : '✗ last 17 Dec', src: r2Fixed ? 'Manual entry' : 'Email file', upd: r2Fixed ? '06:12' : '17 Dec 18:10', type: 'Manual', comp: r2Fixed ? '100%' : '60%', conf: 'Medium', st: r2Fixed ? ['Ready (manual)', 'am'] : ['Stale', 'rd'] },
+    { id: 'ra', input: 'Main river S1', c: 'C2', cur: now('ra'), fc: '✓ 90/75/50%', src: 'CWC gauge + ML forecast', upd: '05:55', type: 'Telemetric', comp: '98%', conf: 'Rating curve R² 0.96 · NSE 0.81', st: ['Ready', 'gr'] },
+    { id: 'rb', input: 'Tributary', c: 'C2', cur: now('rb'), fc: '✓ 90/75/50%', src: 'State gauge + ML forecast', upd: '05:50', type: 'Telemetric', comp: '96%', conf: 'NSE 0.74', st: ['Ready', 'gr'] },
+    { id: 'rain', input: 'Rainfall', c: '', cur: S.rain[idx(0)].toFixed(0) + ' mm/h', fc: '✓', src: 'IMD + rain gauges', upd: '05:30', type: 'Telemetric', comp: '100%', conf: 'High', st: ['Ready', 'gr'] },
     { id: 'irr', input: 'Demands D1 to D5', c: 'C3', cur: '✓', fc: '✓ 4 of 5', src: 'Indent portal + crop map', upd: '17 Dec 16:00', type: 'Portal + AI', comp: '90%', conf: 'Irrigation indent 18% above crop-map need', st: ['Check', 'am'] },
     { id: 'r3', input: 'Commitments S4, S5', c: 'C4', cur: '✓', fc: '✓', src: 'Policy store', upd: 'Award 2014', type: 'Rule', comp: '100%', conf: 'High', st: ['Ready', 'gr'] },
     { id: 'sat', input: 'Storage check (satellite)', c: '', cur: '312 MCM', fc: '-', src: 'SAR 16 Dec 18:20', upd: '16 Dec', type: 'AI', comp: '100%', conf: 'Gauge difference 1.8%', st: ['Agrees', 'gr'] },
   ]
   const ready = rows.filter(r => r.st[1] !== 'rd').length
-  const save = () => { if (!entry.val || isNaN(+entry.val)) return setErr('Enter the release in m³/s.'); if (!entry.note) return setErr('Add a reason for the manual entry.'); setR2Fixed(true); setModal(false); setErr('') }
+  const save = () => { if (!entry.val || isNaN(+entry.val)) return setErr('Enter the release in m³/s.'); if (!entry.note) return setErr('Add a reason for the manual entry.'); if (!(+entry.val >= 1 && +entry.val <= 2000)) return setErr('Release must be between 1 and 2,000 m³/s.'); setR2Fixed(+entry.val); setModal(false); setErr('') }
   const blocked = !r2Fixed && !ov
   return <div>
     <div className="row" style={{ justifyContent: 'space-between', marginBottom: 10 }}><div><h1>Data readiness</h1><div className="mut">Run 06:00, Friday 18 December 2026 · answers concerns C1 to C4</div></div><Pill tone={blocked ? 'rd' : 'gr'}>{ready} of {rows.length} inputs ready</Pill></div>
@@ -160,8 +162,8 @@ export function Readiness() {
         {sel === 'r2' && !r2Fixed && <p className="small" style={{ color: 'var(--red)', margin: 0 }}>No forecast received after 17 Dec 18:00. The schedule cannot plan R2's contribution.</p>}
         <TimeChart S={S} B={B} mode="H" k={['r1', 'r2', 'ra', 'rb', 'rain'].includes(sel) ? sel : sel === 'irr' ? 'irr' : 'r3'} demandKey={sel === 'irr' ? 'd_irr' : null} height={200} /></div>
       <div className="card"><h3>Generate schedule</h3>
-        {blocked ? <><p className="small">Generation is blocked while a mandatory input is red.</p><button disabled>Generate schedule</button><p className="small mut" style={{ marginTop: 10 }}>Approver override</p><input type="text" placeholder="Reason for running with a red input" value={reason} onChange={e => setReason(e.target.value)} style={{ width: '100%' }} /><button style={{ marginTop: 6 }} onClick={() => reason.length > 5 && setOv(true)}>Override and allow</button></>
-          : <><p className="small">All mandatory inputs are usable{ov ? ' (approver override recorded)' : ''}. AI-derived values show their confidence.</p><button className="pri" onClick={() => go('schedule')}>Generate schedule v3</button></>}
+        {blocked ? <><p className="small">Generation is blocked while a mandatory input is red.</p><button disabled>Generate schedule</button><p className="small mut" style={{ marginTop: 10 }}>Approver override</p><input type="text" placeholder="Reason for running with a red input" value={reason} onChange={e => setReason(e.target.value)} style={{ width: '100%' }} /><button style={{ marginTop: 6 }} onClick={() => reason.trim().length > 5 ? (setOv(true), setErr('')) : setErr('Write a reason of at least 6 characters.')}>Override and allow</button>{err && !modal && <p className="small" style={{ color: 'var(--red)', margin: '6px 0 0' }}>{err}</p>}</>
+          : <><p className="small">All mandatory inputs are usable{ov ? ' (approver override recorded)' : ''}. AI-derived values show their confidence.</p><button className="pri" onClick={() => go('schedule')}>Generate schedule v{version}</button></>}
       </div></div>
     {modal && <div className="modal" onClick={() => setModal(false)}><div className="box" onClick={e => e.stopPropagation()}><h2>Enter R2 release manually</h2><p className="small mut">Manual values are tagged everywhere they are used.</p>
       <label className="lb">Release for next 120 hours (m³/s, flat)</label><input type="text" value={entry.val} onChange={e => setEntry({ ...entry, val: e.target.value })} />
@@ -191,19 +193,19 @@ export function Satellite() {
 
 /* ---------------- Schedule ---------------- */
 export function Schedule() {
-  const { S, users, status, setStatus, version, overrides, setOverrides, go, option } = useApp()
+  const { S, users, status, setStatus, version, overrides, setOverrides, go, option , simOpts } = useApp()
   const B = buckets('H', 0, 120)
   const [all, setAll] = useState(false), [edit, setEdit] = useState(null), [err, setErr] = useState('')
   const cols = [...users, { id: 'sp', name: 'Spillway' }]
   const rows = B.slice(0, all ? 120 : 24)
   const ovMap = Object.fromEntries(overrides.map(o => [o.hour + '|' + o.outlet, o]))
   const csv = () => {
-    const head = ['Date', 'Hour', ...cols.map(c => c.name), 'Level %'].join(',')
+    const head = ['Date', 'Hour', ...cols.map(c => c.name), 'Level (m)'].join(',')
     const body = B.map(b => [fShort(b.t0), hh(b.t0), ...cols.map(c => Math.round(S[c.id][idx(b.t0)])), elev(S.L[idx(b.t0)]).toFixed(2)].join(',')).join('\n')
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([head + '\n' + body], { type: 'text/csv' })); a.download = `reservoir-R-schedule-v${version}.csv`; a.click()
   }
   const day = d => cols.map(c => `${c.name.split(' ')[0].toLowerCase()} ${(sum(S, c.id, d * 24, d * 24 + 24) * 0.0036).toFixed(1)}`).join(' · ')
-  const sop = useMemo(() => simulate(users, {}, { sop: true }), [users])
+  const sop = useMemo(() => simulate(users, {}, { sop: true, r2: simOpts.r2 }), [users, simOpts.r2])
   const sopMax = Math.max(...sop.L.slice(idx(0), idx(120))), dssMax = Math.max(...S.L.slice(idx(0), idx(120)))
   const peak = s => Math.max(...s.sp.slice(idx(0), idx(120)).map((v, i) => v + s.eco[idx(i)] + s.r3[idx(i)]))
   const spill = sum(S, 'sp', 0, 120) * 0.0036
@@ -234,11 +236,11 @@ export function Schedule() {
 
 /* ---------------- What-if ---------------- */
 export function WhatIf() {
-  const { S, users, option, setOption, setVersion, setStatus, version, go } = useApp()
+  const { S, users, option, setOption, setVersion, setStatus, version, go, simOpts } = useApp()
   const keys = [['r1', 'Upstream R1'], ['r2', 'Upstream R2'], ['ra', 'Main river S1'], ...users.map(u => [u.id, u.name])]
   const [fac, setFac] = useState({ r1: 20, irr: -10 }), [custom, setCustom] = useState(null), [choice, setChoice] = useState(option === 'default' ? 'B' : option), [reason, setReason] = useState(''), [err, setErr] = useState(''), [done, setDone] = useState(false), [win, setWin] = useState('all'), [ran, setRan] = useState(null)
   const B = buckets('H', 0, 120)
-  const run = () => { setCustom(simulate(users, Object.fromEntries(Object.entries(fac).map(([k, v]) => [k, 1 + v / 100])), win === 'mid' ? { win: [18, 90] } : {})); setRan({ fac: { ...fac }, win }) }
+  const run = () => { setCustom(simulate(users, Object.fromEntries(Object.entries(fac).map(([k, v]) => [k, 1 + v / 100])), { ...simOpts, ...(win === 'mid' ? { win: [18, 90] } : {}) })); setRan({ fac: { ...fac }, win }) }
   const rng = (s, k) => s[k].slice(idx(0), idx(120))
   const metric = s => [
     ['Highest level', Math.max(...rng(s, 'L')), v => lvl(v), (a, b) => (elev(b) - elev(a)).toFixed(2) + ' m'],
@@ -366,7 +368,7 @@ export function Entitlements() {
       <div className="card"><h3>Command map · supply as % of entitlement</h3>
         <svg viewBox="0 0 420 240" width="100%"><rect width="420" height="240" fill="#f3f5ea" /><path d="M20 20 C120 60 220 120 400 220" stroke="#378ADD" strokeWidth="6" fill="none" />
           {W.map((w, i) => { const p = w[4] / w[3]; const c = p > 1.02 ? '#FAC775' : p < 0.85 ? '#F09595' : '#97C459'; const x = 40 + i * 60, y = 70 + i * 22; return <g key={w[0]}><rect x={x} y={y} width="56" height="34" rx="4" fill={c} /><text x={x + 28} y={y + 15} fontSize="10" textAnchor="middle">{w[0]}</text><text x={x + 28} y={y + 28} fontSize="10" textAnchor="middle">{Math.round(p * 100)}%</text></g> })}
-          <text x="30" y="40" fontSize="11">Head</text><text x="360" y="200" fontSize="11">Tail</text></svg>
+          <text x="30" y="40" fontSize="11">Head</text><text x="392" y="236" fontSize="11" textAnchor="end">Tail</text></svg>
         <div className="row small"><Pill tone="gr">Within entitlement</Pill><Pill tone="am">Over-draw</Pill><Pill tone="rd">Short</Pill></div></div>
       <div className="card" style={{ padding: 0 }}><div style={{ padding: '12px 14px 0' }}><h3>By water users' association (MCM per week)</h3><p className="small mut">Entitlement = crop-map need × policy share. Estimates improve as field surveys are added.</p></div>
         <table><thead><tr><th>WUA</th><th>Reach</th><th>Crop-map need</th><th>Entitlement</th><th>Drawn</th><th></th></tr></thead><tbody>{W.map(w => { const t = tone(w[4], w[3]); return <tr key={w[0]}><td>{w[0]}</td><td>{w[1]}</td><td>{w[2]}</td><td>{w[3]}</td><td>{w[4]}</td><td><Pill tone={t[1]}>{t[0]}</Pill></td></tr> })}</tbody></table></div></div>
@@ -402,7 +404,7 @@ export function Admin() {
           {[['Flood control', '1 Jun to 30 Sep, or heavy-rain forecast', 'Below flood-season curve'], ['Conservation', 'Late monsoon', 'Refill to FRL'], ['Normal supply', 'Oct to May', 'Conservation rule curve'], ['Drought or scarcity', drought ? 'Active: drought declared' : 'Below trigger curve or declaration', 'Protect reserve above MDDL'], ['Emergency', 'Cyclone or dam-safety alarm', 'Dam-safety protocol']].map(r => <tr key={r[0]}><td>{r[0]}</td><td className="small">{r[1]}</td><td className="small">{r[2]}</td></tr>)}</tbody></table></div>
         <div className="card"><h3>Curtailment ladder v3</h3><table><tbody>{[['Above upper curve', 'Spill down to curve'], ['Upper to hydropower curve', 'Full supply'], ['Hydropower to irrigation curve', 'Hydropower −25%'], ['Irrigation to water-supply curve', 'Irrigation −25%'], ['Below water-supply curve', 'Drinking water only']].map(r => <tr key={r[0]}><td>{r[0]}</td><td>{r[1]}</td></tr>)}</tbody></table></div>
         <div className="card"><h3>Location policy pack · AP-Godavari v4</h3><div className="small">South-west monsoon 1 Jun to 30 Sep · north-east monsoon not applied · water year from 1 Jun · kharif and rabi crop calendar · priority: drinking, commitments, irrigation, industry · inter-state award 2014 · e-flow 20 m³/s · rule curves from 90/75/50% dependable inflow, review flag at 10% demand drift</div>
-          <label className="row small" style={{ marginTop: 8 }}><input type="checkbox" checked={drought} onChange={e => setDrought(e.target.checked)} /> District declared drought-prone (earlier trigger curve, larger carry-over)</label></div>
+          <label className="row small" style={{ marginTop: 8 }}><input type="checkbox" checked={drought} onChange={e => setDrought(e.target.checked)} /> District declared drought-prone (earlier trigger curve, larger carry-over)</label>{drought && <p className="small" style={{ color: 'var(--amb)', margin: '6px 0 0' }}>Saved as policy pack v5 draft. Applies from the next run once the approver accepts it.</p>}</div>
       </div></div>
   </div>
 }
